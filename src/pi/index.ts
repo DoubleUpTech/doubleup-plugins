@@ -17,7 +17,7 @@ import { eventLine, repoLine, seatLine } from '../render'
 import type { JsonSchema, PiApi, PiContext, ToolResult } from './types'
 
 // The adapter's contract with its host, for anyone writing a binding.
-export type { PiApi, PiContext, PiExtensionFactory, ToolResult } from './types'
+export type { PiApi, PiContext, ToolResult } from './types'
 
 export interface PiExtensionOptions {
   // Which host is embedding. The one intentional branch is the channel the
@@ -28,8 +28,7 @@ export interface PiExtensionOptions {
   agentDir: () => string
 }
 
-type PiExtensionFactory = (pi: PiApi) => void
-export type { PiExtensionFactory }
+export type PiExtensionFactory = (pi: PiApi) => void
 
 const STATE_FILE = 'doubleup.json'
 const WIDGET_KEY = 'doubleup'
