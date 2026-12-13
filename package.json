@@ -1,0 +1,23 @@
+{
+  "name": "@doubleuptech/doubleup-core",
+  "version": "0.1.0",
+  "description": "The Double Up engine and protocol modules, shared by every harness plugin.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pi": "./src/pi/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.11",
+    "typescript": "^5.9.3"
+  },
+  "license": "MIT"
+}
