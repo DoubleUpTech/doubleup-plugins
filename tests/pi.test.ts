@@ -1,16 +1,19 @@
 // The pi / omp adapter over a fake PiApi: the input routing, the court
 // section's channel per harness, the wake, the band, the commands, and the
-// file-backed state. No host process; the poll loop runs on fake timers.
+// file-backed state. No host process; the core's poll loop runs on fake timers.
 
-import { afterEach, beforeEach, expect, test, vi } from 'bun:test'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'bun:test'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { noteEnv } from '../src/api'
 import { bandLines, doubleupPiExtension } from '../src/pi'
 import type { PiApi, PiContext, ToolSpec } from '../src/pi/types'
 import { ACTIVE_MS } from '../src/ladder'
 import type { PanelState } from '../src/host'
 import type { FeedEvent } from '../src/state'
 
-process.env.DOUBLEDUP_URL = 'http://localhost:9'
+// Points the core at the stub router for this file only, whatever order
+// the runner loads the files in.
+const STUB_URL = 'http://localhost:9'
 
 const jsonResponse = (status: number, body: unknown): Response =>
   new Response(body === null ? null : JSON.stringify(body), { status })
@@ -19,6 +22,14 @@ const realFetch = globalThis.fetch
 let route: (url: string, init: RequestInit) => Promise<Response> = async () => jsonResponse(500, null)
 
 const homes: string[] = []
+
+beforeAll(() => {
+  noteEnv({ DOUBLEDUP_URL: STUB_URL })
+})
+
+afterAll(() => {
+  noteEnv({ DOUBLEDUP_URL: undefined })
+})
 
 // How far one tick of the ladder is; the poll loop re-arms at this pace.
 const TICK_MS = ACTIVE_MS

@@ -3,6 +3,7 @@
 // the core is driven through its public methods over a stub CoreHost.
 
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from 'bun:test'
+import { noteEnv } from '../src/api'
 import { Core } from '../src/core'
 import type { ChatOutcome } from '../src/core'
 import type { CoreHost } from '../src/host'
@@ -14,9 +15,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 // The directory the core reads git facts from: empty, so those read null.
 const workdir = mkdtempSync('/tmp/doubleup-core-test-')
 
-// api.test.ts (alphabetically first) asserts the production default before
-// this file points the core at the stub router.
-process.env.DOUBLEDUP_URL = 'http://localhost:9'
+const STUB_URL = 'http://localhost:9'
 
 const jsonResponse = (status: number, body: unknown): Response =>
   new Response(body === null ? null : JSON.stringify(body), { status })
@@ -24,14 +23,18 @@ const jsonResponse = (status: number, body: unknown): Response =>
 const realFetch = globalThis.fetch
 let route: (url: string, init: RequestInit) => Promise<Response> = async () => jsonResponse(500, null)
 
+// Points the core at the stub router for this file only: noteEnv is the
+// mod runtime's own override, and restoring it after means no other file
+// sees this one's setting, whatever order the runner loads them in.
 beforeAll(() => {
+  noteEnv({ DOUBLEDUP_URL: STUB_URL })
   globalThis.fetch = ((input: unknown, init?: RequestInit) =>
     route(String(input), init ?? {})) as typeof fetch
 })
 
 afterAll(() => {
   globalThis.fetch = realFetch
-  delete process.env.DOUBLEDUP_URL
+  noteEnv({ DOUBLEDUP_URL: undefined })
   rmSync(workdir, { recursive: true, force: true })
 })
 

@@ -1,4 +1,4 @@
-import { test, expect } from 'bun:test'
+import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
 import {
   applyFeed,
   authorizeRequest,
@@ -17,6 +17,24 @@ import type { DoubleUpState, FeedEvent, SeatJson } from '../src/state'
 const COURT = '4ccf3c2a-72f3-44fa-aa7b-a7fc1cd0d134'
 
 const res = (status: number, body: unknown) => ({ status, json: async () => body })
+
+// These two read the real override chain, so nothing may override it: not
+// a value noted by another test file (each test leaves nothing noted,
+// whatever order the files run in) and not a DOUBLEDUP_URL in the shell
+// that started the runner, which is put back afterwards.
+const outerUrl = process.env.DOUBLEDUP_URL
+
+beforeAll(() => {
+  delete process.env.DOUBLEDUP_URL
+})
+
+afterEach(() => {
+  noteEnv({ DOUBLEDUP_URL: undefined })
+})
+
+afterAll(() => {
+  if (outerUrl !== undefined) process.env.DOUBLEDUP_URL = outerUrl
+})
 
 test('the base url defaults to production', () => {
   expect(baseUrl()).toBe('https://www.doubleup.tech')
