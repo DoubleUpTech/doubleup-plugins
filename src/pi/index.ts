@@ -32,12 +32,16 @@ export type PiExtensionFactory = (pi: PiApi) => void
 
 const STATE_FILE = 'doubleup.json'
 const WIDGET_KEY = 'doubleup'
-const EXPANDED_EVENTS = 18
+// A host shows at most this many lines of a widget; omp then cuts the rest
+// and appends its own "... (widget truncated)". The band fits inside it on
+// every host by trimming events, so the hint that closes it always shows.
+const MAX_BAND_LINES = 10
 const LINE_WIDTH = 100
 const SERVE_MESSAGE = 'doubleup-serve'
 
 // The lines of the band, from the panel state. Collapsed: the court at a
-// glance and the last notice. Expanded (`/court`): the full rally.
+// glance and the last notice. Expanded (`/court`): the rally, newest last,
+// as much of it as fits.
 export function bandLines(panel: PanelState, lastNotice: string | null, expanded: boolean): string[] {
   const line = (text: string): string => collapse(text).slice(0, LINE_WIDTH)
   if (!expanded) {
@@ -56,14 +60,20 @@ export function bandLines(panel: PanelState, lastNotice: string | null, expanded
     ? 'Double Up · no court yet'
     : `Double Up · court ${panel.matchId} ${panel.matchState ?? 'fresh'} · rally ${panel.volleyCount}/${panel.rallyCap}`
   const repos = panel.seats === null ? null : repoLine(panel.seats)
-  const events = panel.inbox.slice(-EXPANDED_EVENTS).map(eventLine).map(line)
+  const tail = [...(lastNotice ? [line(lastNotice)] : []), '/court to close']
+  const fixed = [line(header), ...(repos ? [line(repos)] : []), ...(panel.seats ?? []).map(seatLine).map(line), ...tail]
+  const all = panel.inbox.map(eventLine).map(line)
+  // The newest events that fit. Leaving some out costs a line to say so,
+  // which leaves room for one fewer.
+  const free = MAX_BAND_LINES - fixed.length
+  let shown = free > 0 ? all.slice(-free) : []
+  if (shown.length < all.length) shown = shown.slice(1)
+  const hidden = all.length - shown.length
   return [
-    line(header),
-    ...(repos ? [line(repos)] : []),
-    ...(panel.seats ?? []).map(seatLine).map(line),
-    ...events,
-    ...(lastNotice ? [line(lastNotice)] : []),
-    '/court to close',
+    ...fixed.slice(0, fixed.length - tail.length),
+    ...(hidden > 0 ? [line(`… ${hidden} earlier`)] : []),
+    ...shown,
+    ...tail,
   ]
 }
 
