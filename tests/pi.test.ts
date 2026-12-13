@@ -9,7 +9,7 @@ import { bandLines, doubleupPiExtension } from '../src/pi'
 import type { PiApi, PiContext, ToolSpec } from '../src/pi/types'
 import { ACTIVE_MS } from '../src/ladder'
 import type { PanelState } from '../src/host'
-import type { FeedEvent } from '../src/state'
+import type { FeedEvent, SeatJson } from '../src/state'
 
 // Points the core at the stub router for this file only, whatever order
 // the runner loads the files in.
@@ -325,6 +325,68 @@ test('the band collapses to a signed-out or signed-in line', () => {
   expect(bandLines(panel, null, false)).toEqual(['Double Up · signed out — /doubleup login'])
   expect(bandLines(panel, 'Code: WTX5', false)).toEqual(['Double Up · signed out — /doubleup login', 'Code: WTX5'])
   expect(bandLines({ ...panel, loggedIn: true }, null, false)).toEqual(['Double Up · signed in — /doubleup serve or /doubleup join <link>'])
+})
+
+// omp shows at most ten lines of a widget and cuts the rest itself, which
+// took the closing hint off the end of an expanded court.
+// The band draws these four fields of a seat and no others.
+type BandSeat = Pick<SeatJson, 'id' | 'role' | 'display_name' | 'status' | 'repo_remote'>
+const BAND_SEATS = [
+  { id: 'seat-11', role: 'human', display_name: 'Sam', status: null, repo_remote: 'git@x:a.git' },
+  { id: 'seat-12', role: 'agent', display_name: "Sam's agent", status: null, repo_remote: 'git@x:a.git' },
+  { id: 'seat-13', role: 'human', display_name: 'Alex', status: null, repo_remote: 'git@x:b.git' },
+] as BandSeat[]
+const COURT_PANEL: PanelState = {
+  loggedIn: true,
+  matchId: M7,
+  matchState: 'live',
+  volleyCount: 4,
+  rallyCap: 10,
+  // SeatJson carries more than a server that predates it sends; the band
+  // reads only the fields above.
+  seats: BAND_SEATS as PanelState['seats'],
+  inbox: [],
+  autoReturn: null,
+  lastNotice: null,
+}
+const chats = (n: number): FeedEvent[] =>
+  Array.from({ length: n }, (_, i): FeedEvent => event({ seq: i + 1, kind: 'chat', body: `note ${i + 1}`, side: 'us', name: 'Sam' }))
+
+test('an expanded court never runs past ten lines, and keeps its closing hint', () => {
+  const lines = bandLines({ ...COURT_PANEL, inbox: chats(30) }, 'Ace. Double Up is in.', true)
+  expect(lines.length).toBeLessThanOrEqual(10)
+  expect(lines.at(-1)).toBe('/court to close')
+  expect(lines.at(-2)).toBe('Ace. Double Up is in.')
+  // Ten lines exactly: header, repos, three seats, a count of what was left
+  // out, the newest two events (a notice holds a line), the notice, the hint.
+  expect(lines).toEqual([
+    `Double Up · court ${M7} live · rally 4/10`,
+    'repos: git@x:a.git ⇄ git@x:b.git',
+    '● Sam',
+    "◆ Sam's agent",
+    '● Alex',
+    '… 28 earlier',
+    'Sam: note 29',
+    'Sam: note 30',
+    'Ace. Double Up is in.',
+    '/court to close',
+  ])
+})
+
+test('events that fit are all shown, with nothing spent on a count', () => {
+  const lines = bandLines({ ...COURT_PANEL, inbox: chats(4) }, null, true)
+  expect(lines).toEqual([
+    `Double Up · court ${M7} live · rally 4/10`,
+    'repos: git@x:a.git ⇄ git@x:b.git',
+    '● Sam',
+    "◆ Sam's agent",
+    '● Alex',
+    'Sam: note 1',
+    'Sam: note 2',
+    'Sam: note 3',
+    'Sam: note 4',
+    '/court to close',
+  ])
 })
 
 test('every tool is registered under doubleup_ with JSON Schema parameters', () => {
