@@ -89,7 +89,7 @@ interface Rig {
   widgets: (string[] | undefined)[]
   notices: string[]
   commands: Map<string, (args: string) => Promise<void>>
-  tools: { name: string; parameters: { required?: string[] }; execute: ToolSpec['execute'] }[]
+  tools: { name: string; parameters: { required?: string[] }; loadMode: string | undefined; execute: ToolSpec['execute'] }[]
   home: string
   ctx: PiContext
   fire: (event: string, payload?: Record<string, unknown>) => Promise<unknown>
@@ -114,7 +114,7 @@ function rig(harness: 'pi' | 'omp', home = mkdtempSync('/tmp/doubleup-pi-test-')
       handlers.set(event, handler)
     },
     registerTool: tool => {
-      tools.push({ name: tool.name, parameters: tool.parameters, execute: tool.execute })
+      tools.push({ name: tool.name, parameters: tool.parameters, loadMode: tool.loadMode, execute: tool.execute })
     },
     registerCommand: (name, options) => {
       commands.set(name, options.handler)
@@ -331,6 +331,39 @@ test('every tool is registered under doubleup_ with JSON Schema parameters', () 
   const { tools } = rig('pi')
   expect(tools.map(tool => tool.name).sort()).toEqual(['doubleup_ace', 'doubleup_court', 'doubleup_say', 'doubleup_serve', 'doubleup_status'])
   expect(tools.find(tool => tool.name === 'doubleup_say')?.parameters.required).toEqual(['body'])
+})
+
+// omp leaves an extension tool out of the model's tool list unless it is
+// essential, while still reporting it active: a registration count alone
+// would pass with the model unable to call any of them.
+test('every tool is essential, so omp shows it to the model at the top level', () => {
+  for (const harness of ['pi', 'omp'] as const) {
+    const { tools } = rig(harness)
+    expect(tools.map(tool => tool.loadMode)).toEqual(tools.map(() => 'essential'))
+  }
+})
+
+// omp fires no session_start (in print mode, or on /new), and a run need not
+// begin with a prompt: a serve waking a restored court starts one on its
+// own. That run alone must bring the core up over the stored login, so the
+// court section is there for its first model call.
+test('a run alone starts the core when no session_start or prompt ever came', async () => {
+  const { fire, home } = liveRig('omp')
+  expect(readFileSync(`${home}/doubleup.json`, 'utf8')).toContain('"token":"tok-1"')
+  await fire('agent_start')
+  await flush()
+  const section = await fire('before_agent_start', { systemPrompt: ['base'] })
+  expect(section).toEqual({
+    systemPrompt: [expect.stringContaining('base'), expect.stringContaining(`Double Up court ${M7}`)],
+  })
+})
+
+// Without a run the core stays down: nothing is polled, and the court
+// section is absent rather than stale.
+test('no event, no core: the section is absent before any run or prompt', async () => {
+  const { fire, messages } = liveRig('omp')
+  expect(await fire('before_agent_start', { systemPrompt: ['base'] })).toBeUndefined()
+  expect(messages).toEqual([])
 })
 
 test('a tool call posts through the core', async () => {

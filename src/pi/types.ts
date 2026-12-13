@@ -96,6 +96,11 @@ export interface ToolSpec {
   label: string
   description: string
   parameters: JsonSchema
+  // omp only (pi has no such field, and ignores it): how the tool is
+  // presented. omp defaults extension tools to "discoverable", which keeps
+  // them out of the model's tool list until searched for; "essential" puts
+  // them at the top level with the built-ins.
+  loadMode?: 'essential'
   execute(toolCallId: string, params: Record<string, unknown>): Promise<ToolResult>
 }
 

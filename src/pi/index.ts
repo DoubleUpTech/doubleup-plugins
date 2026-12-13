@@ -214,11 +214,12 @@ export function doubleupPiExtension(options: PiExtensionOptions): PiExtensionFac
       lastCtx?.ui.setWidget(WIDGET_KEY, undefined)
     })
 
-    // The band needs a context to draw against; a run that starts before
-    // any session_start (omp fires none on /new) still gets one here.
-    pi.on('agent_start', (_event, ctx) => {
+    // omp fires no session_start: a run that begins with no prompt on this
+    // closure (a serve waking a restored court) starts the core here, and
+    // the band gets a context to draw against.
+    pi.on('agent_start', async (_event, ctx) => {
       remember(ctx)
-      band()
+      await ensureCore()
     })
     pi.on('agent_end', (_event, ctx) => {
       remember(ctx)
@@ -233,6 +234,7 @@ export function doubleupPiExtension(options: PiExtensionOptions): PiExtensionFac
         label,
         description,
         parameters,
+        loadMode: 'essential',
         execute: async (toolCallId, params): Promise<ToolResult> => {
           const text = await run(await ensureCore(), params, toolCallId)
           return { content: [{ type: 'text', text }], details: {} }
