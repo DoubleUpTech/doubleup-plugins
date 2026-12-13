@@ -16,6 +16,9 @@ import type { CoreHost, PanelState } from '../host'
 import { eventLine, repoLine, seatLine } from '../render'
 import type { JsonSchema, PiApi, PiContext, ToolResult } from './types'
 
+// The adapter's contract with its host, for anyone writing a binding.
+export type { PiApi, PiContext, ToolResult } from './types'
+
 export interface PiExtensionOptions {
   // Which host is embedding. The one intentional branch is the channel the
   // court section takes to the model: pi's `context` event or omp's
